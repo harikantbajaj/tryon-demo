@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Try-On Demo</title>
+<meta name="description" content="Live virtual try-on for clothing brands, running fully in the browser.">
+<style>
+:root{
+  --bg:#f6f5f2; --panel:#ffffff; --ink:#16161a; --ink2:#4a4a55; --ink3:#7a7a86; --line:#e3e1dc;
+  --accent:#ff5a1f; --accent-ink:#ffffff; --chip:#f0eee9; --ok:#1f8a4c; --warn:#b26a00;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111114; --panel:#1b1b20; --ink:#f2f2f4; --ink2:#c4c4cc; --ink3:#8d8d98; --line:#2c2c34;
+    --accent:#ff6a33; --accent-ink:#111114; --chip:#26262d; --ok:#4cc27e; --warn:#e3a33b;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111114; --panel:#1b1b20; --ink:#f2f2f4; --ink2:#c4c4cc; --ink3:#8d8d98; --line:#2c2c34;
+  --accent:#ff6a33; --accent-ink:#111114; --chip:#26262d; --ok:#4cc27e; --warn:#e3a33b;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{max-width:1180px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+header p{margin:0;color:var(--ink2);font-size:14px}
+main{max-width:1180px;margin:0 auto;padding:8px 16px 32px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.stage{background:#000;border-radius:14px;overflow:hidden;position:relative;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+.stage canvas{width:100%;height:100%;object-fit:contain;display:block}
+.overlay-msg{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;background:rgba(0,0,0,.55)}
+.overlay-msg[hidden]{display:none}
+.overlay-msg p{margin:0;max-width:420px;color:#ddd}
+.badge{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:4px 8px;border-radius:999px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);margin:4px 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button,.btn{appearance:none;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button:disabled{opacity:.5;cursor:not-allowed}
+.garments{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.g{border:2px solid transparent;background:var(--chip);border-radius:12px;padding:6px;cursor:pointer;text-align:center;font-size:12px;color:var(--ink2)}
+.g img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.g[aria-pressed="true"]{border-color:var(--accent);color:var(--ink)}
+label.sl{display:grid;grid-template-columns:90px 1fr 40px;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin:6px 0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.side{display:flex;flex-direction:column;gap:12px}
+.size{font-size:13px;color:var(--ink2)}
+.size b{font-size:22px;color:var(--ink)}
+.log{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink2);white-space:pre-wrap;margin:0}
+.note{font-size:12px;color:var(--ink3);margin:8px 0 0}
+input[type=number]{width:80px;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.hide{display:none}
+footer{max-width:1180px;margin:0 auto;padding:0 16px 32px;color:var(--ink3);font-size:13px}
+footer a{color:var(--ink2)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Live try-on demo</h1>
+    <p>Stand back so your upper body is in frame, pick a piece, and it follows you as you move.</p>
+  </div>
+  <p>Runs in your browser. Your camera never leaves your device.</p>
+</header>
+
+<main>
+  <section>
+    <div class="stage" id="stage">
+      <canvas id="view" width="960" height="720" aria-label="Try-on view"></canvas>
+      <span class="badge" id="badge">Not started</span>
+      <div class="overlay-msg" id="intro">
+        <strong style="font-size:18px">See it on you before you buy</strong>
+        <p>Use your camera for a live try-on, or upload a photo of yourself (front-facing, upper body or full body).</p>
+        <div class="row" style="justify-content:center">
+          <button class="primary" id="startCam">Start camera</button>
+          <label class="btn" for="photoIn">Upload a photo</label>
+        </div>
+        <p id="loadMsg" style="font-size:13px"></p>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="snap" disabled>Save snapshot</button>
+      <button id="stopCam" disabled>Stop camera</button>
+      <label class="btn" for="photoIn">Use a photo instead</label>
+      <input id="photoIn" type="file" accept="image/*" class="hide">
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel">
+      <h2>Pick a piece</h2>
+      <div class="garments" id="garments"></div>
+      <div class="row" style="margin-top:10px">
+        <label class="btn" for="prodIn">Try your own product image</label>
+        <input id="prodIn" type="file" accept="image/*" class="hide">
+      </div>
+      <p class="note">Works best with a flat product shot on a plain background. The background is removed automatically.</p>
+      <label class="sl hide" id="tolRow">Background<input type="range" id="tol" min="5" max="120" value="42"><span id="tolV">42</span></label>
+    </div>
+
+    <div class="panel">
+      <h2>Adjust the fit</h2>
+      <label class="sl">Width<input type="range" id="sW" min="70" max="140" value="100"><span id="sWv">100%</span></label>
+      <label class="sl">Length<input type="range" id="sL" min="70" max="140" value="100"><span id="sLv">100%</span></label>
+      <label class="sl">Up / down<input type="range" id="sY" min="-40" max="40" value="0"><span id="sYv">0</span></label>
+    </div>
+
+    <div class="panel">
+      <h2>Size hint</h2>
+      <div class="row" style="align-items:center">
+        <span class="size">Your height (cm)</span>
+        <input type="number" id="height" min="120" max="220" value="172">
+      </div>
+      <p class="size" id="sizeOut" style="margin:10px 0 0">Step back until your feet are in frame to get a size hint.</p>
+      <p class="note">A rough estimate from your shoulder width. Always check the brand's size chart.</p>
+    </div>
+
+    <div class="panel">
+      <h2>What's happening</h2>
+      <pre class="log" id="log">Waiting for camera or photo.</pre>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  This is a lightweight demo: a pose model finds your shoulders, elbows and hips on every frame, and the garment is fitted to them. In a production build for a brand, the same flow uses the brand's own catalogue and a generative try-on model for photo-real results, inside the product page or a WhatsApp chat.
+  The garments here are sample designs. Built by <b>Harikant Bajaj</b>, AI engineer, Gurugram. <a href="mailto:harikantb08@gmail.com">harikantb08@gmail.com</a> · +91 91090 20520
+</footer>
+
+<script id="fit">
+// Pure fitting logic (no DOM), so it can be tested in Node.
+const L = {NOSE:0, LS:11, RS:12, LE:13, RE:14, LW:15, RW:16, LH:23, RH:24, LA:27, RA:28};
+
+// Affine transform that maps three source points onto three destination points.
+// Returns [a,b,c,d,e,f] for ctx.setTransform (x' = a*x + c*y + e, y' = b*x + d*y + f).
+function affineFrom3(s, d) {
+  const [x0,y0]=s[0],[x1,y1]=s[1],[x2,y2]=s[2];
+  const det = x0*(y1-y2) - x1*(y0-y2) + x2*(y0-y1);
+  if (Math.abs(det) < 1e-9) return null;
+  const solve = (v0,v1,v2) => [
+    (v0*(y1-y2) - v1*(y0-y2) + v2*(y0-y1)) / det,
+    (x0*(v1-v2) - x1*(v0-v2) + x2*(v0-v1)) / det,
+    (x0*(y1*v2-y2*v1) - x1*(y0*v2-y2*v0) + x2*(y0*v1-y1*v0)) / det,
+  ];
+  const [a,c,e] = solve(d[0][0], d[1][0], d[2][0]);
+  const [b,dd,f] = solve(d[0][1], d[1][1], d[2][1]);
+  return [a,b,c,dd,e,f];
+}
+function applyAffine(m, p){ return [m[0]*p[0]+m[2]*p[1]+m[4], m[1]*p[0]+m[3]*p[1]+m[5]]; }
+
+// Body anchor points (display pixels) from landmarks (already in display space).
+// "left"/"right" here mean left/right ON SCREEN, so mirroring never swaps them wrongly.
+function bodyAnchors(lm, adj) {
+  const vis = i => (lm[i] && (lm[i].v === undefined || lm[i].v > 0.4));
+  if (!vis(L.LS) || !vis(L.RS)) return null;
+  let sA=[lm[L.LS].x,lm[L.LS].y], sB=[lm[L.RS].x,lm[L.RS].y];
+  let eA=lm[L.LE], eB=lm[L.RE], wA=lm[L.LW], wB=lm[L.RW];
+  if (sA[0] > sB[0]) { [sA,sB]=[sB,sA]; [eA,eB]=[eB,eA]; [wA,wB]=[wB,wA]; }
+  const sw = Math.hypot(sB[0]-sA[0], sB[1]-sA[1]);
+  const mid = [(sA[0]+sB[0])/2, (sA[1]+sB[1])/2];
+  // Torso direction: towards the hips if visible, otherwise perpendicular to the shoulder line.
+  let down;
+  if (vis(L.LH) && vis(L.RH)) {
+    const hip=[(lm[L.LH].x+lm[L.RH].x)/2,(lm[L.LH].y+lm[L.RH].y)/2];
+    down=[hip[0]-mid[0], hip[1]-mid[1]];
+  } else {
+    const ux=(sB[0]-sA[0])/sw, uy=(sB[1]-sA[1])/sw;
+    down=[-uy*sw*1.45, ux*sw*1.45];
+  }
+  const wScale = adj.w, lScale = adj.l;
+  const cx = mid[0], cy = mid[1];
+  const half=[(sB[0]-sA[0])/2*wScale, (sB[1]-sA[1])/2*wScale];
+  const dy = adj.y/100*sw; // up/down shift in px, along the torso
+  const dl = Math.hypot(down[0],down[1]) || 1;
+  const shift=[down[0]/dl*dy, down[1]/dl*dy];
+  const A=[cx-half[0]+shift[0], cy-half[1]+shift[1]];
+  const B=[cx+half[0]+shift[0], cy+half[1]+shift[1]];
+  const H=[mid[0]+down[0]*lScale+shift[0], mid[1]+down[1]*lScale+shift[1]];
+  return {A, B, H, sw, sA, sB,
+    armA: eA ? {s:sA, e:[eA.x,eA.y], w: wA?[wA.x,wA.y]:null, ok:(eA.v===undefined||eA.v>0.4), wok: wA && (wA.v===undefined||wA.v>0.4)} : null,
+    armB: eB ? {s:sB, e:[eB.x,eB.y], w: wB?[wB.x,wB.y]:null, ok:(eB.v===undefined||eB.v>0.4), wok: wB && (wB.v===undefined||wB.v>0.4)} : null};
+}
+
+// Rough tee size from shoulder width, using height for scale. Needs nose and ankles.
+function sizeHint(lm, heightCm) {
+  const ok = i => lm[i] && (lm[i].v === undefined || lm[i].v > 0.6);
+  if (!heightCm || !ok(L.NOSE) || !ok(L.LA) || !ok(L.RA) || !ok(L.LS) || !ok(L.RS)) return null;
+  const ankleY = (lm[L.LA].y + lm[L.RA].y) / 2;
+  const span = ankleY - lm[L.NOSE].y;
+  if (span <= 0) return null;
+  const pxPerCm = span * 1.12 / heightCm;
+  const shoulderCm = Math.hypot(lm[L.LS].x-lm[L.RS].x, lm[L.LS].y-lm[L.RS].y) / pxPerCm;
+  const table = [[33,'XS'],[35.5,'S'],[38,'M'],[40.5,'L'],[43,'XL'],[Infinity,'XXL']];
+  const size = table.find(t => shoulderCm < t[0])[1];
+  return {shoulderCm: Math.round(shoulderCm*10)/10, size};
+}
+
+// Simple EMA smoothing of landmarks to cut jitter.
+function smooth(prev, next, alpha) {
+  if (!prev) return next.map(p => ({...p}));
+  return next.map((p,i) => ({x: prev[i].x + (p.x-prev[i].x)*alpha, y: prev[i].y + (p.y-prev[i].y)*alpha, v: p.v}));
+}
+
+if (typeof module !== 'undefined') module.exports = {L, affineFrom3, applyAffine, bodyAnchors, sizeHint, smooth};
+</script>
+
+<script>
+// ---------- Sample garments (drawn as SVG, so no product photos are needed) ----------
+const TEE_BODY = 'M150,20 Q200,62 250,20 L322,46 L330,120 L324,470 L76,470 L70,120 L78,46 Z';
+const JACKET_BODY = 'M150,22 Q200,58 250,22 L326,46 L334,120 L330,456 L70,456 L66,120 L74,46 Z';
+const acidDefs = (base) => `<filter id="acid" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.018 0.03" numOctaves="3" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 0.92  0 0 0 0 0.92  0 0 0 0 0.94  0 0 0 -2.2 1.35"/><feComposite in2="SourceGraphic" operator="in"/></filter>`;
+const GARMENTS = [
+  {id:'tee-black', name:'Classic tee', color:'#17171b', sleeve:'short', svg:`
+    <path d="${TEE_BODY}" fill="#17171b"/>
+    <path d="M150,20 Q200,62 250,20" fill="none" stroke="#2c2c33" stroke-width="10"/>
+    <text x="200" y="190" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="44" fill="#ff5a1f">NO. 01</text>
+    <text x="200" y="222" text-anchor="middle" font-family="Arial" font-size="16" letter-spacing="6" fill="#f2f2f4">SAMPLE DROP</text>`},
+  {id:'tee-acid', name:'Acid wash tee', color:'#55575e', pattern:'acid', sleeve:'short', svg:`
+    <defs>${acidDefs()}</defs>
+    <path d="${TEE_BODY}" fill="#55575e"/>
+    <path d="${TEE_BODY}" fill="#55575e" filter="url(#acid)" opacity="0.85"/>
+    <path d="M150,20 Q200,62 250,20" fill="none" stroke="#3f4046" stroke-width="10"/>
+    <text x="200" y="200" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="40" fill="#111">washed</text>`},
+  {id:'tee-cream', name:'Oversized tee', color:'#efe6d2', sleeve:'short', wide:1.12, svg:`
+    <path d="${TEE_BODY}" fill="#efe6d2"/>
+    <path d="M150,20 Q200,62 250,20" fill="none" stroke="#ddd2ba" stroke-width="10"/>
+    <circle cx="200" cy="210" r="62" fill="#ff5a1f"/>
+    <text x="200" y="222" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="30" fill="#efe6d2">WKND</text>`},
+  {id:'bomber', name:'Bomber jacket', color:'#4b5233', sleeve:'long', cuff:'#1d1f16', svg:`
+    <path d="${JACKET_BODY}" fill="#4b5233"/>
+    <rect x="66" y="430" width="268" height="30" rx="6" fill="#1d1f16"/>
+    <path d="M150,22 Q200,62 250,22" fill="none" stroke="#1d1f16" stroke-width="16"/>
+    <line x1="200" y1="44" x2="200" y2="456" stroke="#c9c9b8" stroke-width="4"/>
+    <rect x="96" y="250" width="56" height="10" rx="3" fill="#3b4128"/>
+    <rect x="248" y="250" width="56" height="10" rx="3" fill="#3b4128"/>`},
+  {id:'hoodie', name:'Hoodie', color:'#6b1f2a', sleeve:'long', cuff:'#5a1822', svg:`
+    <path d="M128,30 Q200,-10 272,30 L262,70 Q200,40 138,70 Z" fill="#5a1822"/>
+    <path d="${JACKET_BODY}" fill="#6b1f2a"/>
+    <rect x="66" y="430" width="268" height="30" rx="6" fill="#5a1822"/>
+    <path d="M138,330 L262,330 L282,410 L118,410 Z" fill="#5a1822"/>
+    <line x1="186" y1="60" x2="182" y2="150" stroke="#e8e0d8" stroke-width="4"/>
+    <line x1="214" y1="60" x2="218" y2="150" stroke="#e8e0d8" stroke-width="4"/>`},
+  {id:'tee-white', name:'Boxy white tee', color:'#f4f4f2', sleeve:'short', svg:`
+    <path d="${TEE_BODY}" fill="#f4f4f2"/>
+    <path d="M150,20 Q200,62 250,20" fill="none" stroke="#e2e2de" stroke-width="10"/>
+    <text x="252" y="140" text-anchor="middle" font-family="Arial" font-weight="700" font-size="18" fill="#17171b">EST. 2026</text>`},
+];
+// Where the shoulders and the hip line sit in the 400x480 garment drawing.
+const SVG_ANCHORS = {A:[100,58], B:[300,58], H:[200,412]};
+
+const view = document.getElementById('view'), ctx = view.getContext('2d');
+const logEl = document.getElementById('log'), badge = document.getElementById('badge');
+const state = {mode:null, video:null, stream:null, photo:null, lm:null, garment:null, custom:null,
+  adj:{w:1, l:1, y:0}, fps:0, lastT:0, detMs:0, poseConf:0};
+
+function log(lines){ logEl.textContent = lines.join('\n'); }
+
+function svgToImage(inner) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="480" viewBox="0 0 400 480">${inner}</svg>`;
+  return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+}
+function acidPattern() {
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  const g = c.getContext('2d'); g.fillStyle = '#55575e'; g.fillRect(0,0,160,160);
+  for (let i=0;i<900;i++){ g.fillStyle = `rgba(235,235,240,${Math.random()*0.35})`; const r=Math.random()*6+1; g.beginPath(); g.arc(Math.random()*160, Math.random()*160, r, 0, 7); g.fill(); }
+  return ctx.createPattern(c, 'repeat');
+}
+
+async function buildGarments() {
+  const box = document.getElementById('garments');
+  for (const g of GARMENTS) {
+    g.img = await svgToImage(g.svg);
+    g.fill = g.pattern === 'acid' ? acidPattern() : g.color;
+    // Thumbnails show the sleeves too (on the body they are drawn live, following the arms).
+    const sc = g.pattern === 'acid' ? '#6a6c73' : g.color;
+    const sleeves = g.sleeve === 'short'
+      ? `<path d="M80,46 L14,138 L58,168 L74,128 Z M320,46 L386,138 L342,168 L326,128 Z" fill="${sc}"/>`
+      : `<path d="M76,46 L22,300 L40,430 L76,430 L84,300 L72,128 Z M324,46 L378,300 L360,430 L324,430 L316,300 L328,128 Z" fill="${sc}"/>`;
+    const thumb = await svgToImage(sleeves + g.svg);
+    const b = document.createElement('button'); b.className = 'g'; b.type = 'button'; b.setAttribute('aria-pressed','false');
+    b.innerHTML = `<img alt="" src="${thumb.src}"><span>${g.name}</span>`;
+    b.onclick = () => selectGarment(g, b);
+    box.appendChild(b);
+    if (!state.garment) selectGarment(g, b);
+  }
+}
+function selectGarment(g, btn) {
+  state.garment = g;
+  document.querySelectorAll('.g').forEach(x => x.setAttribute('aria-pressed', x === btn ? 'true' : 'false'));
+  if (state.mode === 'photo') render();
+}
+
+// ---------- Drawing ----------
+function drawSleeve(p0, p1, w0, w1, fill) {
+  const dx=p1[0]-p0[0], dy=p1[1]-p0[1], d=Math.hypot(dx,dy)||1, nx=-dy/d, ny=dx/d;
+  ctx.beginPath();
+  ctx.moveTo(p0[0]+nx*w0/2, p0[1]+ny*w0/2);
+  ctx.lineTo(p1[0]+nx*w1/2, p1[1]+ny*w1/2);
+  ctx.lineTo(p1[0]-nx*w1/2, p1[1]-ny*w1/2);
+  ctx.lineTo(p0[0]-nx*w0/2, p0[1]-ny*w0/2);
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+  ctx.beginPath(); ctx.arc(p0[0], p0[1], w0/2, 0, 7); ctx.fill();
+}
+function drawArm(arm, g, sw) {
+  if (!arm || !arm.ok) return;
+  const sleeveFill = g.fill || g.color;
+  const w0 = sw*0.34, wE = sw*0.27, wW = sw*0.22;
+  if (g.sleeve === 'short') {
+    const t = 0.55, end=[arm.s[0]+(arm.e[0]-arm.s[0])*t, arm.s[1]+(arm.e[1]-arm.s[1])*t];
+    drawSleeve(arm.s, end, w0, w0*0.92, sleeveFill);
+  } else {
+    drawSleeve(arm.s, arm.e, w0, wE, sleeveFill);
+    ctx.fillStyle = sleeveFill; ctx.beginPath(); ctx.arc(arm.e[0], arm.e[1], wE/2, 0, 7); ctx.fill();
+    if (arm.wok && arm.w) {
+      const cuffStart=[arm.e[0]+(arm.w[0]-arm.e[0])*0.82, arm.e[1]+(arm.w[1]-arm.e[1])*0.82];
+      drawSleeve(arm.e, cuffStart, wE, wW, sleeveFill);
+      drawSleeve(cuffStart, arm.w, wW, wW*0.95, g.cuff || sleeveFill);
+    }
+  }
+}
+function drawGarment(lmDisp) {
+  const g = state.custom || state.garment;
+  if (!g || !lmDisp) return null;
+  const wide = g.wide || 1;
+  const a = bodyAnchors(lmDisp, {w: state.adj.w*wide, l: state.adj.l, y: state.adj.y});
+  if (!a) return null;
+  if (!g.custom) { drawArm(a.armA, g, a.sw); drawArm(a.armB, g, a.sw); }
+  const src = g.anchors || SVG_ANCHORS;
+  const m = affineFrom3([src.A, src.B, src.H], [a.A, a.B, a.H]);
+  if (!m) return a;
+  ctx.save(); ctx.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);
+  ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 8;
+  ctx.drawImage(g.img, 0, 0);
+  ctx.restore();
+  return a;
+}
+
+function toDisplay(lm, w, h, mirror) {
+  return lm.map(p => ({x: (mirror ? 1-p.x : p.x) * w, y: p.y * h, v: p.visibility}));
+}
+
+function render() {
+  const W = view.width, H = view.height;
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H);
+  let src = null, mirror = false;
+  if (state.mode === 'camera' && state.video) { src = state.video; mirror = true; }
+  if (state.mode === 'photo' && state.photo) src = state.photo;
+  if (src) {
+    const sw = src.videoWidth || src.naturalWidth, sh = src.videoHeight || src.naturalHeight;
+    if (view.width !== sw || view.height !== sh) { view.width = sw; view.height = sh; }
+    ctx.save(); if (mirror) { ctx.translate(sw,0); ctx.scale(-1,1); }
+    ctx.drawImage(src, 0, 0, sw, sh); ctx.restore();
+  }
+  const a = state.lm ? drawGarment(state.lm) : null;
+  const sz = state.lm ? sizeHint(state.lm, +document.getElementById('height').value) : null;
+  const sizeOut = document.getElementById('sizeOut');
+  if (sz) sizeOut.innerHTML = `Suggested size: <b>${sz.size}</b> <span>(shoulders about ${sz.shoulderCm} cm)</span>`;
+  else if (state.lm) sizeOut.textContent = 'Step back until your feet are in frame to get a size hint.';
+  log([
+    `mode           ${state.mode || '-'}`,
+    `frame          ${view.width}x${view.height}${state.mode==='camera' ? `  ${state.fps.toFixed(0)} fps` : ''}`,
+    `pose model     ${state.detMs.toFixed(0)} ms per frame`,
+    `body found     ${state.lm ? 'yes' : 'no'}${state.lm ? `  (shoulder conf ${state.poseConf.toFixed(2)})` : ''}`,
+    `shoulder width ${a ? a.sw.toFixed(0)+' px' : '-'}`,
+    `garment        ${(state.custom||state.garment||{}).name || '-'}`,
+  ]);
+  badge.textContent = state.lm ? 'Tracking' : (state.mode ? 'Looking for you…' : 'Not started');
+}
+window.__renderWithLandmarks = (lmDisp) => { state.lm = lmDisp; state.mode = state.mode || 'test'; render(); };
+
+// ---------- Pose model ----------
+let landmarker = null, visionMod = null, runningMode = null;
+async function loadModel(mode) {
+  const msg = document.getElementById('loadMsg');
+  if (!landmarker) {
+    msg.textContent = 'Loading the pose model (about 6 MB, first time only)…';
+    visionMod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fileset = await visionMod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    landmarker = await visionMod.PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU'},
+      runningMode: mode, numPoses: 1,
+    });
+    runningMode = mode; msg.textContent = '';
+  } else if (runningMode !== mode) {
+    await landmarker.setOptions({runningMode: mode}); runningMode = mode;
+  }
+}
+function takeResult(res, w, h, mirror) {
+  const raw = res && res.landmarks && res.landmarks[0];
+  if (!raw) { state.lm = null; return; }
+  const disp = toDisplay(raw, w, h, mirror);
+  state.poseConf = Math.min(raw[11].visibility ?? 1, raw[12].visibility ?? 1);
+  state.lm = state.mode === 'camera' ? smooth(state.lm, disp, 0.55) : disp;
+}
+
+async function startCamera() {
+  try {
+    document.getElementById('startCam').disabled = true;
+    await loadModel('VIDEO');
+    const stream = await navigator.mediaDevices.getUserMedia({video: {width: {ideal: 960}, height: {ideal: 720}, facingMode: 'user'}, audio: false});
+    const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = stream; await v.play();
+    Object.assign(state, {mode:'camera', video:v, stream, photo:null, lm:null});
+    document.getElementById('intro').hidden = true;
+    document.getElementById('snap').disabled = false; document.getElementById('stopCam').disabled = false;
+    loop();
+  } catch (e) {
+    document.getElementById('startCam').disabled = false;
+    document.getElementById('loadMsg').textContent = 'Could not start the camera: ' + e.message + '. You can upload a photo instead.';
+  }
+}
+function loop() {
+  if (state.mode !== 'camera') return;
+  const v = state.video, t = performance.now();
+  if (v.readyState >= 2) {
+    const t0 = performance.now();
+    const res = landmarker.detectForVideo(v, t);
+    state.detMs = state.detMs*0.8 + (performance.now()-t0)*0.2;
+    takeResult(res, v.videoWidth, v.videoHeight, true);
+    if (state.lastT) state.fps = state.fps*0.9 + (1000/(t-state.lastT))*0.1;
+    state.lastT = t;
+    render();
+  }
+  requestAnimationFrame(loop);
+}
+function stopCamera() {
+  if (state.stream) state.stream.getTracks().forEach(t => t.stop());
+  Object.assign(state, {mode:null, video:null, stream:null, lm:null});
+  document.getElementById('stopCam').disabled = true;
+  document.getElementById('startCam').disabled = false;
+  document.getElementById('intro').hidden = false;
+  render();
+}
+async function usePhoto(file) {
+  if (!file) return;
+  stopCamera();
+  const im = new Image(); im.src = URL.createObjectURL(file); await im.decode();
+  document.getElementById('intro').hidden = true;
+  Object.assign(state, {mode:'photo', photo:im, lm:null});
+  render();
+  try {
+    await loadModel('IMAGE');
+    const t0 = performance.now();
+    const res = landmarker.detect(im);
+    state.detMs = performance.now()-t0;
+    takeResult(res, im.naturalWidth, im.naturalHeight, false);
+  } catch (e) { document.getElementById('loadMsg').textContent = 'Pose model failed: ' + e.message; }
+  document.getElementById('snap').disabled = false;
+  render();
+  if (!state.lm) badge.textContent = 'No body found: try a front-facing photo';
+}
+
+// ---------- Custom product image ----------
+async function useProduct(file) {
+  if (!file) return;
+  const im = new Image(); im.src = URL.createObjectURL(file); await im.decode();
+  state.customSrc = im; document.getElementById('tolRow').classList.remove('hide');
+  await rebuildCustom();
+}
+async function rebuildCustom() {
+  const im = state.customSrc; if (!im) return;
+  const tol = +document.getElementById('tol').value;
+  const max = 600, k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+  const w = Math.round(im.naturalWidth*k), h = Math.round(im.naturalHeight*k);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h), px = d.data;
+  // Flood fill from the edges over pixels close to the corner colour = background.
+  const corners = [[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y]) => { const i=(y*w+x)*4; return [px[i],px[i+1],px[i+2]]; });
+  const bg = corners.reduce((s,c)=>[s[0]+c[0]/4,s[1]+c[1]/4,s[2]+c[2]/4],[0,0,0]);
+  const near = i => Math.abs(px[i]-bg[0]) + Math.abs(px[i+1]-bg[1]) + Math.abs(px[i+2]-bg[2]) < tol*3;
+  const seen = new Uint8Array(w*h), stack = [];
+  for (let x=0;x<w;x++){ stack.push(x, (h-1)*w+x); } for (let y=0;y<h;y++){ stack.push(y*w, y*w+w-1); }
+  while (stack.length) { const p = stack.pop(); if (seen[p]) continue; seen[p]=1; const i=p*4; if (!near(i)) continue; px[i+3]=0;
+    const x=p%w, y=(p/w)|0; if (x>0) stack.push(p-1); if (x<w-1) stack.push(p+1); if (y>0) stack.push(p-w); if (y<h-1) stack.push(p+w); }
+  g.putImageData(d, 0, 0);
+  let minX=w,minY=h,maxX=0,maxY=0;
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++) if (px[(y*w+x)*4+3]) { if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; }
+  if (maxX <= minX || maxY <= minY) return;
+  const cw = maxX-minX+1, ch = maxY-minY+1;
+  const out = document.createElement('canvas'); out.width = cw; out.height = ch;
+  out.getContext('2d').drawImage(c, minX, minY, cw, ch, 0, 0, cw, ch);
+  // A flat-laid tee with sleeves: shoulders sit about a quarter in from each side, near the top.
+  state.custom = {name:'Your product', custom:true, img: out, anchors: {A:[cw*0.28, ch*0.1], B:[cw*0.72, ch*0.1], H:[cw*0.5, ch*0.86]}};
+  document.querySelectorAll('.g').forEach(x => x.setAttribute('aria-pressed','false'));
+  render();
+}
+
+// ---------- Wiring ----------
+document.getElementById('startCam').onclick = startCamera;
+document.getElementById('stopCam').onclick = stopCamera;
+document.getElementById('photoIn').onchange = e => usePhoto(e.target.files[0]);
+document.getElementById('prodIn').onchange = e => useProduct(e.target.files[0]);
+document.getElementById('tol').oninput = e => { document.getElementById('tolV').textContent = e.target.value; rebuildCustom(); };
+document.getElementById('height').oninput = () => { if (state.mode !== 'camera') render(); };
+const origSelect = selectGarment;
+selectGarment = (g, btn) => { state.custom = null; origSelect(g, btn); };
+[['sW','w','%'],['sL','l','%'],['sY','y','']].forEach(([id,key,unit]) => {
+  const el = document.getElementById(id), out = document.getElementById(id+'v');
+  el.oninput = () => { const v = +el.value; state.adj[key] = unit === '%' ? v/100 : v; out.textContent = v + unit; if (state.mode !== 'camera') render(); };
+});
+document.getElementById('snap').onclick = () => {
+  const a = document.createElement('a'); a.download = 'try-on.png'; a.href = view.toDataURL('image/png'); a.click();
+};
+buildGarments().then(render);
+</script>
+</body>
+</html>
