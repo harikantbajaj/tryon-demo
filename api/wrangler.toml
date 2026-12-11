@@ -1,0 +1,17 @@
+name = "tryon-api"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+[vars]
+# Only the demo page may call the API.
+ALLOWED_ORIGINS = "https://harikantbajaj.github.io"
+# Spending guards: photo-real try-ons per visitor per day, and for everyone per day.
+PER_IP_CAP = "5"
+DAILY_CAP = "40"
+
+# Create with: npx wrangler kv namespace create TRYON_KV  (then paste the id below)
+[[kv_namespaces]]
+binding = "TRYON_KV"
+id = "REPLACE_WITH_KV_ID"
+
+# The fal.ai key is a secret, never in this file:  npx wrangler secret put FAL_KEY

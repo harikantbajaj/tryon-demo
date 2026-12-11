@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live Try-On Demo</title>
-<meta name="description" content="Live virtual try-on for clothing brands, running fully in the browser.">
+<meta name="description" content="Live virtual try-on for clothing brands: on-device AI fitting, layering and colour match, plus photo-real AI try-on.">
 <style>
 :root{
   --bg:#f6f5f2; --panel:#ffffff; --ink:#16161a; --ink2:#4a4a55; --ink3:#7a7a86; --line:#e3e1dc;
-  --accent:#ff5a1f; --accent-ink:#ffffff; --chip:#f0eee9; --ok:#1f8a4c; --warn:#b26a00;
+  --accent:#ff5a1f; --accent-ink:#ffffff; --chip:#f0eee9; --ok:#1f8a4c; --warn:#b26a00; --ai:#5b3df5; --ai-ink:#ffffff;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#111114; --panel:#1b1b20; --ink:#f2f2f4; --ink2:#c4c4cc; --ink3:#8d8d98; --line:#2c2c34;
-    --accent:#ff6a33; --accent-ink:#111114; --chip:#26262d; --ok:#4cc27e; --warn:#e3a33b;
+    --accent:#ff6a33; --accent-ink:#111114; --chip:#26262d; --ok:#4cc27e; --warn:#e3a33b; --ai:#8b74ff; --ai-ink:#111114;
   }
 }
 :root[data-theme="dark"]{
   --bg:#111114; --panel:#1b1b20; --ink:#f2f2f4; --ink2:#c4c4cc; --ink3:#8d8d98; --line:#2c2c34;
-  --accent:#ff6a33; --accent-ink:#111114; --chip:#26262d; --ok:#4cc27e; --warn:#e3a33b;
+  --accent:#ff6a33; --accent-ink:#111114; --chip:#26262d; --ok:#4cc27e; --warn:#e3a33b; --ai:#8b74ff; --ai-ink:#111114;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -27,32 +27,64 @@ header{max-width:1180px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wr
 h1{font-size:22px;margin:0;letter-spacing:-.01em}
 header p{margin:0;color:var(--ink2);font-size:14px}
 main{max-width:1180px;margin:0 auto;padding:8px 16px 32px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
-@media (max-width:900px){main{grid-template-columns:1fr}}
-.stage{background:#000;border-radius:14px;overflow:hidden;position:relative;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+@media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.side,.panel,section{min-width:0}
+.stage{background:#000;border-radius:14px;overflow:hidden;position:relative;aspect-ratio:4/3;max-height:72vh;margin:0 auto;display:flex;align-items:center;justify-content:center;width:100%}
 .stage canvas{width:100%;height:100%;object-fit:contain;display:block}
-.overlay-msg{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;background:rgba(0,0,0,.55)}
+.overlay-msg{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;background:rgba(0,0,0,.6)}
 .overlay-msg[hidden]{display:none}
-.overlay-msg p{margin:0;max-width:420px;color:#ddd}
+.overlay-msg p{margin:0;max-width:440px;color:#ddd}
+.count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:96px;font-weight:800;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.6);pointer-events:none}
+.count[hidden]{display:none}
 .badge{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:4px 8px;border-radius:999px}
+.toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;font-size:13px;padding:6px 12px;border-radius:999px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
-.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);margin:4px 0 10px}
-.row{display:flex;flex-wrap:wrap;gap:8px}
-button,.btn{appearance:none;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;cursor:pointer}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink3);margin:4px 0 10px;display:flex;align-items:center;gap:8px}
+.tag{font-size:10px;letter-spacing:.04em;background:var(--ai);color:var(--ai-ink);padding:1px 6px;border-radius:999px;text-transform:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{appearance:none;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.ai{background:var(--ai);border-color:var(--ai);color:var(--ai-ink);font-weight:600}
 button:disabled{opacity:.5;cursor:not-allowed}
 .garments{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.g{border:2px solid transparent;background:var(--chip);border-radius:12px;padding:6px;cursor:pointer;text-align:center;font-size:12px;color:var(--ink2)}
+@media (max-width:900px){.garments{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}.garments .g{flex:0 0 31%;scroll-snap-align:start}}
+.g{border:2px solid transparent;background:var(--chip);border-radius:12px;padding:6px;cursor:pointer;text-align:center;font-size:12px;color:var(--ink2);display:block}
 .g img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
 .g[aria-pressed="true"]{border-color:var(--accent);color:var(--ink)}
-label.sl{display:grid;grid-template-columns:90px 1fr 40px;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin:6px 0}
+label.sl{display:grid;grid-template-columns:90px 1fr 44px;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin:6px 0}
+label.ck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin:4px 0}
 input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+select,input[type=number]{padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+input[type=number]{width:80px}
 .side{display:flex;flex-direction:column;gap:12px}
 .size{font-size:13px;color:var(--ink2)}
 .size b{font-size:22px;color:var(--ink)}
-.log{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink2);white-space:pre-wrap;margin:0}
+.log{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink2);white-space:pre-wrap;margin:8px 0 0}
 .note{font-size:12px;color:var(--ink3);margin:8px 0 0}
-input[type=number]{width:80px;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
-.hide{display:none}
+.hide{display:none!important}
+.colours{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.colours li{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start;font-size:13px;color:var(--ink2)}
+.colours i{width:22px;height:22px;border-radius:6px;border:1px solid var(--line);display:block}
+.colours b{color:var(--ink);font-weight:600}
+.skin{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-bottom:8px}
+.skin i{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:block}
+.airesult{margin-top:12px}
+.compare{position:relative;border-radius:12px;overflow:hidden;background:#000;max-height:72vh;display:flex;justify-content:center}
+.compare img{display:block;max-width:100%;max-height:72vh;object-fit:contain}
+.compare .before{position:absolute;inset:0;overflow:hidden;display:flex;justify-content:center}
+.compare .before img{width:100%;height:100%;object-fit:contain}
+.compare .lbl{position:absolute;top:10px;font-size:12px;background:rgba(0,0,0,.6);color:#fff;padding:3px 8px;border-radius:999px}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.looks figure{margin:0;position:relative}
+.looks img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block;background:var(--chip)}
+.looks figcaption{font-size:11px;color:var(--ink3);text-align:center}
+.looks .empty{aspect-ratio:3/4;border:1px dashed var(--line);border-radius:8px}
+details summary{cursor:pointer;font-size:13px;color:var(--ink2)}
+.err{color:#d23c2a;font-size:13px;margin:8px 0 0}
 footer{max-width:1180px;margin:0 auto;padding:0 16px 32px;color:var(--ink3);font-size:13px}
 footer a{color:var(--ink2)}
 </style>
@@ -63,7 +95,7 @@ footer a{color:var(--ink2)}
     <h1>Live try-on demo</h1>
     <p>Stand back so your upper body is in frame, pick a piece, and it follows you as you move.</p>
   </div>
-  <p>Runs in your browser. Your camera never leaves your device.</p>
+  <p>Fitting, layering and colour match run on your device.</p>
 </header>
 
 <main>
@@ -71,9 +103,11 @@ footer a{color:var(--ink2)}
     <div class="stage" id="stage">
       <canvas id="view" width="960" height="720" aria-label="Try-on view"></canvas>
       <span class="badge" id="badge">Not started</span>
+      <div class="count" id="count" hidden>3</div>
+      <div class="toast" id="toast"></div>
       <div class="overlay-msg" id="intro">
         <strong style="font-size:18px">See it on you before you buy</strong>
-        <p>Use your camera for a live try-on, or upload a photo of yourself (front-facing, upper body or full body).</p>
+        <p>Use your camera for a live try-on, or upload a front-facing photo of yourself. Then make it photo-real with AI.</p>
         <div class="row" style="justify-content:center">
           <button class="primary" id="startCam">Start camera</button>
           <label class="btn" for="photoIn">Upload a photo</label>
@@ -82,10 +116,31 @@ footer a{color:var(--ink2)}
       </div>
     </div>
     <div class="row" style="margin-top:10px">
-      <button id="snap" disabled>Save snapshot</button>
+      <button class="ai" id="aiBtn" disabled>Make it photo-real (AI)</button>
+      <button id="saveLook" disabled>Save look</button>
+      <button id="snap" disabled>Download snapshot</button>
       <button id="stopCam" disabled>Stop camera</button>
       <label class="btn" for="photoIn">Use a photo instead</label>
       <input id="photoIn" type="file" accept="image/*" class="hide">
+    </div>
+    <p class="note" id="aiNote"></p>
+
+    <div class="panel airesult hide" id="aiPanel">
+      <h2>Photo-real try-on <span class="tag">Generative AI</span></h2>
+      <div id="aiBusy" class="row hide"><span class="spin"></span><span id="aiBusyText">Generating…</span></div>
+      <p class="err hide" id="aiErr"></p>
+      <div id="aiOut" class="hide">
+        <div class="compare" id="compare">
+          <img id="aiAfter" alt="AI try-on result">
+          <div class="before" id="aiBeforeWrap"><img id="aiBefore" alt="Your photo"></div>
+          <span class="lbl" style="left:10px">Before</span><span class="lbl" style="right:10px">After</span>
+        </div>
+        <label class="sl" style="margin-top:8px">Compare<input type="range" id="cmp" min="0" max="100" value="50"><span id="cmpV">50%</span></label>
+        <div class="row">
+          <button id="aiDl">Download</button>
+          <button id="aiSave">Save to lookbook</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -97,41 +152,60 @@ footer a{color:var(--ink2)}
         <label class="btn" for="prodIn">Try your own product image</label>
         <input id="prodIn" type="file" accept="image/*" class="hide">
       </div>
-      <p class="note">Works best with a flat product shot on a plain background. The background is removed automatically.</p>
+      <p class="note">Use a flat product shot on a plain background. The background is removed and the shoulders and hem are found automatically.</p>
       <label class="sl hide" id="tolRow">Background<input type="range" id="tol" min="5" max="120" value="42"><span id="tolV">42</span></label>
     </div>
 
     <div class="panel">
-      <h2>Adjust the fit</h2>
+      <h2>Fit</h2>
+      <div class="row" style="margin-bottom:6px">
+        <span class="size">Style</span>
+        <select id="fitStyle"><option value="slim">Slim fit</option><option value="regular" selected>Regular fit</option><option value="relaxed">Relaxed fit</option></select>
+      </div>
       <label class="sl">Width<input type="range" id="sW" min="70" max="140" value="100"><span id="sWv">100%</span></label>
       <label class="sl">Length<input type="range" id="sL" min="70" max="140" value="100"><span id="sLv">100%</span></label>
       <label class="sl">Up / down<input type="range" id="sY" min="-40" max="40" value="0"><span id="sYv">0</span></label>
+      <label class="ck"><input type="checkbox" id="optLayer" checked> Realistic layering: arms and hair over the garment <span class="tag">AI</span></label>
+      <label class="ck"><input type="checkbox" id="optShade" checked> Fabric shading from your real clothes</label>
+      <label class="ck"><input type="checkbox" id="optGesture" checked> Raise a hand to switch piece</label>
+    </div>
+
+    <div class="panel">
+      <h2>Colour match <span class="tag">AI</span></h2>
+      <div id="skinRow" class="skin hide"><i id="skinSw"></i><span id="skinTxt"></span></div>
+      <ul class="colours" id="colours"><li style="display:block">Face the camera in good light and your best colours appear here.</li></ul>
+      <p class="note">An on-device estimate from your skin tone. Lighting changes it.</p>
     </div>
 
     <div class="panel">
       <h2>Size hint</h2>
-      <div class="row" style="align-items:center">
+      <div class="row">
         <span class="size">Your height (cm)</span>
         <input type="number" id="height" min="120" max="220" value="172">
       </div>
       <p class="size" id="sizeOut" style="margin:10px 0 0">Step back until your feet are in frame to get a size hint.</p>
-      <p class="note">A rough estimate from your shoulder width. Always check the brand's size chart.</p>
+      <p class="note">A rough estimate from your shoulder width and height. Always check the brand's size chart.</p>
     </div>
 
     <div class="panel">
-      <h2>What's happening</h2>
-      <pre class="log" id="log">Waiting for camera or photo.</pre>
+      <h2>Lookbook</h2>
+      <div class="looks" id="looks"></div>
+      <div class="row" style="margin-top:8px"><button id="lookDl" disabled>Download lookbook</button><button id="lookClr" disabled>Clear</button></div>
+    </div>
+
+    <div class="panel">
+      <details><summary>What's happening</summary><pre class="log" id="log">Waiting for camera or photo.</pre></details>
     </div>
   </aside>
 </main>
 
 <footer>
-  This is a lightweight demo: a pose model finds your shoulders, elbows and hips on every frame, and the garment is fitted to them. In a production build for a brand, the same flow uses the brand's own catalogue and a generative try-on model for photo-real results, inside the product page or a WhatsApp chat.
+  How it works: on your device, a pose model tracks your shoulders, elbows and hips, and a segmentation model separates your hair, skin and clothes, so the garment is fitted, layered and shaded live. "Make it photo-real" sends one still photo and the garment to a generative try-on model, which returns a realistic image; nothing is stored. For a brand, the same flow runs on its own catalogue, on the product page or in a WhatsApp chat.
   The garments here are sample designs. Built by <b>Harikant Bajaj</b>, AI engineer, Gurugram. <a href="mailto:harikantb08@gmail.com">harikantb08@gmail.com</a> · +91 91090 20520
 </footer>
 
 <script id="fit">
-// Pure fitting logic (no DOM), so it can be tested in Node.
+// Pure logic (no DOM), so it can be tested in Node.
 const L = {NOSE:0, LS:11, RS:12, LE:13, RE:14, LW:15, RW:16, LH:23, RH:24, LA:27, RA:28};
 
 // Affine transform that maps three source points onto three destination points.
@@ -161,7 +235,6 @@ function bodyAnchors(lm, adj) {
   if (sA[0] > sB[0]) { [sA,sB]=[sB,sA]; [eA,eB]=[eB,eA]; [wA,wB]=[wB,wA]; }
   const sw = Math.hypot(sB[0]-sA[0], sB[1]-sA[1]);
   const mid = [(sA[0]+sB[0])/2, (sA[1]+sB[1])/2];
-  // Torso direction: towards the hips if visible, otherwise perpendicular to the shoulder line.
   let down;
   if (vis(L.LH) && vis(L.RH)) {
     const hip=[(lm[L.LH].x+lm[L.RH].x)/2,(lm[L.LH].y+lm[L.RH].y)/2];
@@ -170,22 +243,21 @@ function bodyAnchors(lm, adj) {
     const ux=(sB[0]-sA[0])/sw, uy=(sB[1]-sA[1])/sw;
     down=[-uy*sw*1.45, ux*sw*1.45];
   }
-  const wScale = adj.w, lScale = adj.l;
-  const cx = mid[0], cy = mid[1];
-  const half=[(sB[0]-sA[0])/2*wScale, (sB[1]-sA[1])/2*wScale];
-  const dy = adj.y/100*sw; // up/down shift in px, along the torso
+  const half=[(sB[0]-sA[0])/2*adj.w, (sB[1]-sA[1])/2*adj.w];
+  const dy = adj.y/100*sw;
   const dl = Math.hypot(down[0],down[1]) || 1;
   const shift=[down[0]/dl*dy, down[1]/dl*dy];
-  const A=[cx-half[0]+shift[0], cy-half[1]+shift[1]];
-  const B=[cx+half[0]+shift[0], cy+half[1]+shift[1]];
-  const H=[mid[0]+down[0]*lScale+shift[0], mid[1]+down[1]*lScale+shift[1]];
-  return {A, B, H, sw, sA, sB,
-    armA: eA ? {s:sA, e:[eA.x,eA.y], w: wA?[wA.x,wA.y]:null, ok:(eA.v===undefined||eA.v>0.4), wok: wA && (wA.v===undefined||wA.v>0.4)} : null,
-    armB: eB ? {s:sB, e:[eB.x,eB.y], w: wB?[wB.x,wB.y]:null, ok:(eB.v===undefined||eB.v>0.4), wok: wB && (wB.v===undefined||wB.v>0.4)} : null};
+  const A=[mid[0]-half[0]+shift[0], mid[1]-half[1]+shift[1]];
+  const B=[mid[0]+half[0]+shift[0], mid[1]+half[1]+shift[1]];
+  const H=[mid[0]+down[0]*adj.l+shift[0], mid[1]+down[1]*adj.l+shift[1]];
+  const arm = (s, e, w) => e ? {s, e:[e.x,e.y], w: w?[w.x,w.y]:null, ok:(e.v===undefined||e.v>0.4), wok: !!w && (w.v===undefined||w.v>0.4)} : null;
+  return {A, B, H, sw, sA, sB, armA: arm(sA,eA,wA), armB: arm(sB,eB,wB)};
 }
 
+const FIT_STYLES = {slim:{w:0.93,l:0.98}, regular:{w:1,l:1}, relaxed:{w:1.12,l:1.05}};
+
 // Rough tee size from shoulder width, using height for scale. Needs nose and ankles.
-function sizeHint(lm, heightCm) {
+function sizeHint(lm, heightCm, style) {
   const ok = i => lm[i] && (lm[i].v === undefined || lm[i].v > 0.6);
   if (!heightCm || !ok(L.NOSE) || !ok(L.LA) || !ok(L.RA) || !ok(L.LS) || !ok(L.RS)) return null;
   const ankleY = (lm[L.LA].y + lm[L.RA].y) / 2;
@@ -193,9 +265,11 @@ function sizeHint(lm, heightCm) {
   if (span <= 0) return null;
   const pxPerCm = span * 1.12 / heightCm;
   const shoulderCm = Math.hypot(lm[L.LS].x-lm[L.RS].x, lm[L.LS].y-lm[L.RS].y) / pxPerCm;
+  const order = ['XS','S','M','L','XL','XXL'];
   const table = [[33,'XS'],[35.5,'S'],[38,'M'],[40.5,'L'],[43,'XL'],[Infinity,'XXL']];
-  const size = table.find(t => shoulderCm < t[0])[1];
-  return {shoulderCm: Math.round(shoulderCm*10)/10, size};
+  let i = order.indexOf(table.find(t => shoulderCm < t[0])[1]);
+  if (style === 'relaxed') i = Math.min(order.length-1, i+1);
+  return {shoulderCm: Math.round(shoulderCm*10)/10, size: order[i], base: table.find(t => shoulderCm < t[0])[1]};
 }
 
 // Simple EMA smoothing of landmarks to cut jitter.
@@ -204,14 +278,84 @@ function smooth(prev, next, alpha) {
   return next.map((p,i) => ({x: prev[i].x + (p.x-prev[i].x)*alpha, y: prev[i].y + (p.y-prev[i].y)*alpha, v: p.v}));
 }
 
-if (typeof module !== 'undefined') module.exports = {L, affineFrom3, applyAffine, bodyAnchors, sizeHint, smooth};
+// "Hand raised" = a wrist clearly above the nose.
+function handRaised(lm) {
+  const ok = i => lm[i] && (lm[i].v === undefined || lm[i].v > 0.6);
+  if (!ok(L.NOSE) || !ok(L.LS) || !ok(L.RS)) return false;
+  const sw = Math.hypot(lm[L.LS].x-lm[L.RS].x, lm[L.LS].y-lm[L.RS].y);
+  const lim = lm[L.NOSE].y - sw*0.15;
+  return (ok(L.LW) && lm[L.LW].y < lim) || (ok(L.RW) && lm[L.RW].y < lim);
+}
+
+// Where a flat-laid top's shoulders and hip line sit, from its cut-out silhouette.
+// left[y]/right[y] = first/last opaque x in row y, or -1 for an empty row.
+function anchorsFromRows(left, right, h) {
+  const rows = []; for (let y=0;y<h;y++) if (left[y] >= 0) rows.push(y);
+  if (rows.length < 10) return null;
+  const top = rows[0], bottom = rows[rows.length-1], H = bottom-top+1;
+  const widthAt = y => left[y] >= 0 ? right[y]-left[y]+1 : 0;
+  // Body width from the hem rows: long sleeves often lie along the body almost to the bottom,
+  // but end before the hem.
+  const torso = [], mids = [];
+  for (let y=Math.round(top+H*0.94); y<bottom; y++) if (left[y]>=0) { torso.push(widthAt(y)); mids.push((left[y]+right[y])/2); }
+  if (!torso.length) return null;
+  torso.sort((a,b)=>a-b); mids.sort((a,b)=>a-b);
+  const tw = torso[torso.length>>1], cx = mids[mids.length>>1];
+  let ys = top;
+  for (let y=top; y<top+H*0.4; y++) if (widthAt(y) >= tw*0.9) { ys = y; break; }
+  const sy = ys + H*0.02;
+  return {A:[cx - tw*0.40, sy], B:[cx + tw*0.40, sy], H:[cx, sy + (bottom - sy)*0.86]};
+}
+
+// --- Colour match ---
+function srgbToLinear(c){ c/=255; return c<=0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); }
+function rgbToLab(r,g,b) {
+  const R=srgbToLinear(r), G=srgbToLinear(g), B=srgbToLinear(b);
+  let X=(R*0.4124+G*0.3576+B*0.1805)/0.95047, Y=(R*0.2126+G*0.7152+B*0.0722), Z=(R*0.0193+G*0.1192+B*0.9505)/1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787*t + 16/116;
+  X=f(X); Y=f(Y); Z=f(Z);
+  return [116*Y-16, 500*(X-Y), 200*(Y-Z)];
+}
+function hexToRgb(hex){ const n=parseInt(hex.slice(1),16); return [(n>>16)&255,(n>>8)&255,n&255]; }
+function rgbToHex(r,g,b){ return '#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''); }
+
+function skinProfile(rgb) {
+  const [Lv,a,b] = rgbToLab(...rgb);
+  const hue = Math.atan2(b,a)*180/Math.PI;
+  const tone = hue >= 58 ? 'warm' : hue <= 49 ? 'cool' : 'neutral';
+  const depth = Lv >= 68 ? 'light' : Lv >= 50 ? 'medium' : 'deep';
+  return {L:Lv, a, b, hue, tone, depth};
+}
+function colourFit(skin, hex) {
+  const [Lg,a,b] = rgbToLab(...hexToRgb(hex));
+  const chroma = Math.hypot(a,b), hue = (Math.atan2(b,a)*180/Math.PI + 360) % 360;
+  const neutral = chroma < 12;
+  const warmHue = !neutral && (hue < 100 || hue > 345);
+  const contrast = Math.abs(Lg - skin.L) / 100;
+  let score = contrast*0.6, why;
+  if (neutral) { score += 0.22; why = contrast > 0.35 ? 'a neutral with strong contrast against your skin' : 'a soft neutral that suits every undertone'; }
+  else if (warmHue === (skin.tone === 'warm')) { score += 0.32; why = skin.tone === 'warm' ? 'its warm, earthy shade matches your warm undertone' : 'its cool shade matches your cool undertone'; }
+  else if (skin.tone === 'neutral') { score += 0.2; why = 'your neutral undertone carries both warm and cool shades'; }
+  else { score -= 0.05; why = skin.tone === 'warm' ? 'a cooler shade, so it may look a little flat on you' : 'a warmer shade, so it may look a little flat on you'; }
+  if (contrast > 0.45 && !neutral) why += ', with good contrast';
+  return {score, why};
+}
+function rankColours(skin, items) {
+  return items.map(it => ({...it, ...colourFit(skin, it.color)})).sort((x,y) => y.score - x.score);
+}
+
+if (typeof module !== 'undefined') module.exports = {L, affineFrom3, applyAffine, bodyAnchors, sizeHint, smooth, handRaised, anchorsFromRows, rgbToLab, skinProfile, colourFit, rankColours, FIT_STYLES};
 </script>
 
 <script>
+// ---------- Config ----------
+// The photo-real step calls a small server that holds the AI provider key (see api/ in the repo).
+const TRYON_API = '';
+
 // ---------- Sample garments (drawn as SVG, so no product photos are needed) ----------
 const TEE_BODY = 'M150,20 Q200,62 250,20 L322,46 L330,120 L324,470 L76,470 L70,120 L78,46 Z';
 const JACKET_BODY = 'M150,22 Q200,58 250,22 L326,46 L334,120 L330,456 L70,456 L66,120 L74,46 Z';
-const acidDefs = (base) => `<filter id="acid" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.018 0.03" numOctaves="3" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 0.92  0 0 0 0 0.92  0 0 0 0 0.94  0 0 0 -2.2 1.35"/><feComposite in2="SourceGraphic" operator="in"/></filter>`;
+const acidDefs = () => `<filter id="acid" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.018 0.03" numOctaves="3" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 0.92  0 0 0 0 0.92  0 0 0 0 0.94  0 0 0 -2.2 1.35"/><feComposite in2="SourceGraphic" operator="in"/></filter>`;
 const GARMENTS = [
   {id:'tee-black', name:'Classic tee', color:'#17171b', sleeve:'short', svg:`
     <path d="${TEE_BODY}" fill="#17171b"/>
@@ -248,18 +392,19 @@ const GARMENTS = [
     <path d="M150,20 Q200,62 250,20" fill="none" stroke="#e2e2de" stroke-width="10"/>
     <text x="252" y="140" text-anchor="middle" font-family="Arial" font-weight="700" font-size="18" fill="#17171b">EST. 2026</text>`},
 ];
-// Where the shoulders and the hip line sit in the 400x480 garment drawing.
 const SVG_ANCHORS = {A:[100,58], B:[300,58], H:[200,412]};
+const $ = id => document.getElementById(id);
 
-const view = document.getElementById('view'), ctx = view.getContext('2d');
-const logEl = document.getElementById('log'), badge = document.getElementById('badge');
-const state = {mode:null, video:null, stream:null, photo:null, lm:null, garment:null, custom:null,
-  adj:{w:1, l:1, y:0}, fps:0, lastT:0, detMs:0, poseConf:0};
+const view = $('view'), ctx = view.getContext('2d');
+const layer = (() => { const c = document.createElement('canvas'); return {c, x: c.getContext('2d')}; });
+const GL = layer(), SH = layer(), TOP = layer(), MASK = layer(), SAMPLE = layer();
+const state = {mode:null, video:null, stream:null, photo:null, lm:null, garment:null, custom:null, customSrc:null,
+  adj:{w:1, l:1, y:0}, style:'regular', fps:0, lastT:0, detMs:0, segMs:0, poseConf:0, frame:0,
+  mask:null, sleeves:[], skin:null, skinAt:0, raisedSince:0, gestureAt:0, looks:[], aiOn:false, aiBusy:false, ai:null};
 
-function log(lines){ logEl.textContent = lines.join('\n'); }
-
-function svgToImage(inner) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="480" viewBox="0 0 400 480">${inner}</svg>`;
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),1600); }
+function svgToImage(inner, w=400, h=480) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 400 480">${inner}</svg>`;
   return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
 }
 function acidPattern() {
@@ -268,147 +413,227 @@ function acidPattern() {
   for (let i=0;i<900;i++){ g.fillStyle = `rgba(235,235,240,${Math.random()*0.35})`; const r=Math.random()*6+1; g.beginPath(); g.arc(Math.random()*160, Math.random()*160, r, 0, 7); g.fill(); }
   return ctx.createPattern(c, 'repeat');
 }
+function sleevesSvg(g) {
+  const sc = g.pattern === 'acid' ? '#6a6c73' : g.color;
+  return g.sleeve === 'short'
+    ? `<path d="M80,46 L14,138 L58,168 L74,128 Z M320,46 L386,138 L342,168 L326,128 Z" fill="${sc}"/>`
+    : `<path d="M76,46 L22,300 L40,430 L76,430 L84,300 L72,128 Z M324,46 L378,300 L360,430 L324,430 L316,300 L328,128 Z" fill="${sc}"/>`;
+}
 
 async function buildGarments() {
-  const box = document.getElementById('garments');
+  const box = $('garments');
   for (const g of GARMENTS) {
     g.img = await svgToImage(g.svg);
     g.fill = g.pattern === 'acid' ? acidPattern() : g.color;
-    // Thumbnails show the sleeves too (on the body they are drawn live, following the arms).
-    const sc = g.pattern === 'acid' ? '#6a6c73' : g.color;
-    const sleeves = g.sleeve === 'short'
-      ? `<path d="M80,46 L14,138 L58,168 L74,128 Z M320,46 L386,138 L342,168 L326,128 Z" fill="${sc}"/>`
-      : `<path d="M76,46 L22,300 L40,430 L76,430 L84,300 L72,128 Z M324,46 L378,300 L360,430 L324,430 L316,300 L328,128 Z" fill="${sc}"/>`;
-    const thumb = await svgToImage(sleeves + g.svg);
+    const thumb = await svgToImage(sleevesSvg(g) + g.svg);
     const b = document.createElement('button'); b.className = 'g'; b.type = 'button'; b.setAttribute('aria-pressed','false');
     b.innerHTML = `<img alt="" src="${thumb.src}"><span>${g.name}</span>`;
-    b.onclick = () => selectGarment(g, b);
-    box.appendChild(b);
-    if (!state.garment) selectGarment(g, b);
+    b.onclick = () => selectGarment(g);
+    g.btn = b; box.appendChild(b);
   }
+  selectGarment(GARMENTS[0]);
 }
-function selectGarment(g, btn) {
-  state.garment = g;
-  document.querySelectorAll('.g').forEach(x => x.setAttribute('aria-pressed', x === btn ? 'true' : 'false'));
-  if (state.mode === 'photo') render();
+function selectGarment(g) {
+  state.garment = g; state.custom = null;
+  document.querySelectorAll('.g').forEach(x => x.setAttribute('aria-pressed', x === g.btn ? 'true' : 'false'));
+  if (state.mode !== 'camera') render();
+  updateColours();
+}
+function nextGarment() {
+  const i = GARMENTS.indexOf(state.garment);
+  const g = GARMENTS[(i+1) % GARMENTS.length];
+  selectGarment(g); g.btn.scrollIntoView({block:'nearest', inline:'nearest'}); toast(g.name);
 }
 
 // ---------- Drawing ----------
-function drawSleeve(p0, p1, w0, w1, fill) {
+function drawSleeve(c, p0, p1, w0, w1, fill) {
   const dx=p1[0]-p0[0], dy=p1[1]-p0[1], d=Math.hypot(dx,dy)||1, nx=-dy/d, ny=dx/d;
-  ctx.beginPath();
-  ctx.moveTo(p0[0]+nx*w0/2, p0[1]+ny*w0/2);
-  ctx.lineTo(p1[0]+nx*w1/2, p1[1]+ny*w1/2);
-  ctx.lineTo(p1[0]-nx*w1/2, p1[1]-ny*w1/2);
-  ctx.lineTo(p0[0]-nx*w0/2, p0[1]-ny*w0/2);
-  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
-  ctx.beginPath(); ctx.arc(p0[0], p0[1], w0/2, 0, 7); ctx.fill();
+  const poly = [[p0[0]+nx*w0/2, p0[1]+ny*w0/2],[p1[0]+nx*w1/2, p1[1]+ny*w1/2],[p1[0]-nx*w1/2, p1[1]-ny*w1/2],[p0[0]-nx*w0/2, p0[1]-ny*w0/2]];
+  c.beginPath(); poly.forEach((p,i)=> i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])); c.closePath(); c.fillStyle = fill; c.fill();
+  c.beginPath(); c.arc(p0[0], p0[1], w0/2, 0, 7); c.fill();
+  state.sleeves.push({poly, cap:[p0[0],p0[1],w0/2]});
 }
-function drawArm(arm, g, sw) {
+function drawArm(c, arm, g, sw) {
   if (!arm || !arm.ok) return;
-  const sleeveFill = g.fill || g.color;
-  const w0 = sw*0.34, wE = sw*0.27, wW = sw*0.22;
+  const fill = g.fill || g.color, w0 = sw*0.34, wE = sw*0.27, wW = sw*0.22;
   if (g.sleeve === 'short') {
     const t = 0.55, end=[arm.s[0]+(arm.e[0]-arm.s[0])*t, arm.s[1]+(arm.e[1]-arm.s[1])*t];
-    drawSleeve(arm.s, end, w0, w0*0.92, sleeveFill);
+    drawSleeve(c, arm.s, end, w0, w0*0.92, fill);
   } else {
-    drawSleeve(arm.s, arm.e, w0, wE, sleeveFill);
-    ctx.fillStyle = sleeveFill; ctx.beginPath(); ctx.arc(arm.e[0], arm.e[1], wE/2, 0, 7); ctx.fill();
+    drawSleeve(c, arm.s, arm.e, w0, wE, fill);
+    c.fillStyle = fill; c.beginPath(); c.arc(arm.e[0], arm.e[1], wE/2, 0, 7); c.fill();
     if (arm.wok && arm.w) {
-      const cuffStart=[arm.e[0]+(arm.w[0]-arm.e[0])*0.82, arm.e[1]+(arm.w[1]-arm.e[1])*0.82];
-      drawSleeve(arm.e, cuffStart, wE, wW, sleeveFill);
-      drawSleeve(cuffStart, arm.w, wW, wW*0.95, g.cuff || sleeveFill);
+      const cuff=[arm.e[0]+(arm.w[0]-arm.e[0])*0.82, arm.e[1]+(arm.w[1]-arm.e[1])*0.82];
+      drawSleeve(c, arm.e, cuff, wE, wW, fill);
+      drawSleeve(c, cuff, arm.w, wW, wW*0.95, g.cuff || fill);
     }
   }
 }
-function drawGarment(lmDisp) {
+function drawGarmentLayer(c, lm) {
   const g = state.custom || state.garment;
-  if (!g || !lmDisp) return null;
-  const wide = g.wide || 1;
-  const a = bodyAnchors(lmDisp, {w: state.adj.w*wide, l: state.adj.l, y: state.adj.y});
+  state.sleeves = [];
+  if (!g || !lm) return null;
+  const fs = FIT_STYLES[state.style] || FIT_STYLES.regular;
+  const a = bodyAnchors(lm, {w: state.adj.w*(g.wide||1)*fs.w, l: state.adj.l*fs.l, y: state.adj.y});
   if (!a) return null;
-  if (!g.custom) { drawArm(a.armA, g, a.sw); drawArm(a.armB, g, a.sw); }
+  if (!g.custom) { drawArm(c, a.armA, g, a.sw); drawArm(c, a.armB, g, a.sw); }
   const src = g.anchors || SVG_ANCHORS;
   const m = affineFrom3([src.A, src.B, src.H], [a.A, a.B, a.H]);
   if (!m) return a;
-  ctx.save(); ctx.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);
-  ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 8;
-  ctx.drawImage(g.img, 0, 0);
-  ctx.restore();
+  c.save(); c.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);
+  c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = 8;
+  c.drawImage(g.img, 0, 0);
+  c.restore();
   return a;
 }
+function fitLayer(l, w, h){ if (l.c.width !== w || l.c.height !== h) { l.c.width = w; l.c.height = h; } l.x.setTransform(1,0,0,1,0,0); l.x.globalCompositeOperation='source-over'; l.x.globalAlpha=1; l.x.filter='none'; l.x.clearRect(0,0,w,h); }
+function drawSource(c, src, w, h, mirror) { c.save(); if (mirror) { c.translate(w,0); c.scale(-1,1); } c.drawImage(src, 0, 0, w, h); c.restore(); }
 
-function toDisplay(lm, w, h, mirror) {
-  return lm.map(p => ({x: (mirror ? 1-p.x : p.x) * w, y: p.y * h, v: p.visibility}));
+function toDisplay(lm, w, h, mirror) { return lm.map(p => ({x: (mirror ? 1-p.x : p.x) * w, y: p.y * h, v: p.visibility})); }
+function currentSource() {
+  if (state.mode === 'camera' && state.video) return {src: state.video, w: state.video.videoWidth, h: state.video.videoHeight, mirror: true};
+  if (state.mode === 'photo' && state.photo) return {src: state.photo, w: state.photo.naturalWidth, h: state.photo.naturalHeight, mirror: false};
+  return null;
 }
 
 function render() {
+  const s = currentSource();
+  if (s && (view.width !== s.w || view.height !== s.h)) { view.width = s.w; view.height = s.h; $('stage').style.aspectRatio = `${s.w} / ${s.h}`; }
   const W = view.width, H = view.height;
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H);
-  let src = null, mirror = false;
-  if (state.mode === 'camera' && state.video) { src = state.video; mirror = true; }
-  if (state.mode === 'photo' && state.photo) src = state.photo;
-  if (src) {
-    const sw = src.videoWidth || src.naturalWidth, sh = src.videoHeight || src.naturalHeight;
-    if (view.width !== sw || view.height !== sh) { view.width = sw; view.height = sh; }
-    ctx.save(); if (mirror) { ctx.translate(sw,0); ctx.scale(-1,1); }
-    ctx.drawImage(src, 0, 0, sw, sh); ctx.restore();
+  if (s) drawSource(ctx, s.src, W, H, s.mirror);
+  let a = null;
+  if (state.lm) {
+    fitLayer(GL, W, H);
+    a = drawGarmentLayer(GL.x, state.lm);
+    if (a) {
+      if (s && $('optShade').checked) {
+        // Fabric shading: the folds and shadows of the clothes you are wearing, laid over the garment.
+        fitLayer(SH, W, H);
+        SH.x.filter = 'grayscale(1) blur(2px) contrast(1.35) brightness(1.45)';
+        drawSource(SH.x, s.src, W, H, s.mirror);
+        SH.x.filter = 'none'; SH.x.globalCompositeOperation = 'destination-in'; SH.x.drawImage(GL.c, 0, 0);
+      }
+      ctx.drawImage(GL.c, 0, 0);
+      if (s && $('optShade').checked) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.55; ctx.drawImage(SH.c, 0, 0); ctx.restore(); }
+      if (s && state.mask && $('optLayer').checked) {
+        // Realistic layering: hair, face and bare skin (hands, forearms) go back on top of the garment,
+        // except where a sleeve is drawn.
+        fitLayer(TOP, W, H);
+        drawSource(TOP.x, s.src, W, H, s.mirror);
+        TOP.x.globalCompositeOperation = 'destination-in';
+        drawSource(TOP.x, MASK.c, W, H, s.mirror);
+        TOP.x.globalCompositeOperation = 'destination-out'; TOP.x.fillStyle = '#000';
+        for (const sl of state.sleeves) {
+          TOP.x.beginPath(); sl.poly.forEach((p,i)=> i?TOP.x.lineTo(p[0],p[1]):TOP.x.moveTo(p[0],p[1])); TOP.x.closePath(); TOP.x.fill();
+          TOP.x.beginPath(); TOP.x.arc(sl.cap[0], sl.cap[1], sl.cap[2], 0, 7); TOP.x.fill();
+        }
+        ctx.drawImage(TOP.c, 0, 0);
+      }
+    }
   }
-  const a = state.lm ? drawGarment(state.lm) : null;
-  const sz = state.lm ? sizeHint(state.lm, +document.getElementById('height').value) : null;
-  const sizeOut = document.getElementById('sizeOut');
-  if (sz) sizeOut.innerHTML = `Suggested size: <b>${sz.size}</b> <span>(shoulders about ${sz.shoulderCm} cm)</span>`;
-  else if (state.lm) sizeOut.textContent = 'Step back until your feet are in frame to get a size hint.';
-  log([
-    `mode           ${state.mode || '-'}`,
-    `frame          ${view.width}x${view.height}${state.mode==='camera' ? `  ${state.fps.toFixed(0)} fps` : ''}`,
-    `pose model     ${state.detMs.toFixed(0)} ms per frame`,
-    `body found     ${state.lm ? 'yes' : 'no'}${state.lm ? `  (shoulder conf ${state.poseConf.toFixed(2)})` : ''}`,
-    `shoulder width ${a ? a.sw.toFixed(0)+' px' : '-'}`,
-    `garment        ${(state.custom||state.garment||{}).name || '-'}`,
-  ]);
-  badge.textContent = state.lm ? 'Tracking' : (state.mode ? 'Looking for you…' : 'Not started');
+  const sz = state.lm ? sizeHint(state.lm, +$('height').value, state.style) : null;
+  if (sz) $('sizeOut').innerHTML = `Suggested size: <b>${sz.size}</b> <span>(shoulders about ${sz.shoulderCm} cm${state.style==='relaxed' ? `; ${sz.base} for a regular fit` : ''})</span>`;
+  else if (state.lm) $('sizeOut').textContent = 'Step back until your feet are in frame to get a size hint.';
+  $('log').textContent = [
+    `mode            ${state.mode || '-'}`,
+    `frame           ${W}x${H}${state.mode==='camera' ? `  ${state.fps.toFixed(0)} fps` : ''}`,
+    `pose model      ${state.detMs.toFixed(0)} ms`,
+    `segmentation    ${state.mask ? state.segMs.toFixed(0)+' ms' : 'loading or off'}`,
+    `body found      ${state.lm ? 'yes' : 'no'}${state.lm ? `  (shoulder conf ${state.poseConf.toFixed(2)})` : ''}`,
+    `shoulder width  ${a ? a.sw.toFixed(0)+' px' : '-'}`,
+    `garment         ${(state.custom||state.garment||{}).name || '-'}`,
+    `skin tone       ${state.skin ? `${state.skin.tone}, ${state.skin.depth} (L ${state.skin.L.toFixed(0)}, hue ${state.skin.hue.toFixed(0)})` : '-'}`,
+  ].join('\n');
+  $('badge').textContent = state.lm ? 'Tracking' : (state.mode ? 'Looking for you…' : 'Not started');
 }
 window.__renderWithLandmarks = (lmDisp) => { state.lm = lmDisp; state.mode = state.mode || 'test'; render(); };
 
-// ---------- Pose model ----------
-let landmarker = null, visionMod = null, runningMode = null;
-async function loadModel(mode) {
-  const msg = document.getElementById('loadMsg');
-  if (!landmarker) {
-    msg.textContent = 'Loading the pose model (about 6 MB, first time only)…';
-    visionMod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-    const fileset = await visionMod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-    landmarker = await visionMod.PoseLandmarker.createFromOptions(fileset, {
-      baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU'},
-      runningMode: mode, numPoses: 1,
-    });
-    runningMode = mode; msg.textContent = '';
-  } else if (runningMode !== mode) {
-    await landmarker.setOptions({runningMode: mode}); runningMode = mode;
+// ---------- On-device models ----------
+const VISION = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+let vision = null, fileset = null, landmarker = null, segmenter = null, poseMode = null, segMode = null;
+async function loadModels(mode) {
+  const msg = $('loadMsg');
+  if (!vision) {
+    msg.textContent = 'Loading the on-device AI models (first time only)…';
+    vision = await import(VISION + '/vision_bundle.mjs');
+    fileset = await vision.FilesetResolver.forVisionTasks(VISION + '/wasm');
   }
+  if (!landmarker) {
+    landmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU'},
+      runningMode: mode, numPoses: 1});
+    poseMode = mode;
+  } else if (poseMode !== mode) { await landmarker.setOptions({runningMode: mode}); poseMode = mode; }
+  msg.textContent = '';
+  // Segmentation loads in the background; fitting works without it.
+  if (!segmenter && !loadModels.segLoading) {
+    loadModels.segLoading = vision.ImageSegmenter.createFromOptions(fileset, {
+      baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite', delegate: 'GPU'},
+      runningMode: mode, outputCategoryMask: true, outputConfidenceMasks: false})
+      .then(s => { segmenter = s; segMode = mode; })
+      .catch(e => { console.warn('segmenter', e); });
+  }
+  if (segmenter && segMode !== mode) { await segmenter.setOptions({runningMode: mode}); segMode = mode; }
 }
-function takeResult(res, w, h, mirror) {
+function takePose(res, w, h, mirror) {
   const raw = res && res.landmarks && res.landmarks[0];
   if (!raw) { state.lm = null; return; }
   const disp = toDisplay(raw, w, h, mirror);
   state.poseConf = Math.min(raw[11].visibility ?? 1, raw[12].visibility ?? 1);
   state.lm = state.mode === 'camera' ? smooth(state.lm, disp, 0.55) : disp;
 }
+// Categories of the multiclass selfie model: 0 background, 1 hair, 2 body skin, 3 face skin, 4 clothes, 5 other.
+function takeMask(res, src, srcW, srcH) {
+  const m = res && res.categoryMask; if (!m) return;
+  const mw = m.width, mh = m.height, cat = m.getAsUint8Array();
+  if (MASK.c.width !== mw || MASK.c.height !== mh) { MASK.c.width = mw; MASK.c.height = mh; }
+  const img = MASK.x.createImageData(mw, mh), d = img.data;
+  for (let i=0;i<cat.length;i++) { const k = cat[i]; d[i*4+3] = (k===1||k===2||k===3) ? 255 : 0; }
+  MASK.x.putImageData(img, 0, 0);
+  state.mask = true;
+  // Skin tone, about once a second: average face-skin colour (class 3), skipping very dark or blown-out pixels.
+  const now = performance.now();
+  if (now - state.skinAt > 1000) {
+    state.skinAt = now;
+    if (SAMPLE.c.width !== mw || SAMPLE.c.height !== mh) { SAMPLE.c.width = mw; SAMPLE.c.height = mh; }
+    SAMPLE.x.drawImage(src, 0, 0, srcW, srcH, 0, 0, mw, mh);
+    const px = SAMPLE.x.getImageData(0, 0, mw, mh).data;
+    let r=0,g=0,b=0,n=0;
+    for (let i=0;i<cat.length;i++) if (cat[i]===3) { const R=px[i*4],G=px[i*4+1],B=px[i*4+2], s=R+G+B; if (s>90 && s<720) { r+=R; g+=G; b+=B; n++; } }
+    if (n > 150) { const prev = state.skin; const nxt = skinProfile([r/n, g/n, b/n]); nxt.rgb = [r/n,g/n,b/n];
+      state.skin = nxt; if (!prev || prev.tone !== nxt.tone || Math.abs(prev.L-nxt.L) > 3) updateColours(); }
+  }
+  res.close && res.close();
+}
 
+// ---------- Colour match panel ----------
+function updateColours() {
+  const sk = state.skin; if (!sk) return;
+  $('skinRow').classList.remove('hide');
+  $('skinSw').style.background = rgbToHex(...sk.rgb);
+  $('skinTxt').textContent = `Your skin tone: ${sk.depth}, ${sk.tone} undertone`;
+  const items = GARMENTS.map(g => ({name: g.name, color: g.color, g}));
+  if (state.custom && state.custom.color) items.push({name: 'Your product', color: state.custom.color});
+  const ranked = rankColours(sk, items).slice(0, 3);
+  $('colours').innerHTML = ranked.map((r,i) => `<li><i style="background:${r.color}"></i><span><b>${i+1}. ${r.name}</b>: ${r.why}.</span></li>`).join('');
+}
+
+// ---------- Camera and photo ----------
 async function startCamera() {
   try {
-    document.getElementById('startCam').disabled = true;
-    await loadModel('VIDEO');
+    $('startCam').disabled = true;
+    await loadModels('VIDEO');
     const stream = await navigator.mediaDevices.getUserMedia({video: {width: {ideal: 960}, height: {ideal: 720}, facingMode: 'user'}, audio: false});
     const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = stream; await v.play();
-    Object.assign(state, {mode:'camera', video:v, stream, photo:null, lm:null});
-    document.getElementById('intro').hidden = true;
-    document.getElementById('snap').disabled = false; document.getElementById('stopCam').disabled = false;
+    Object.assign(state, {mode:'camera', video:v, stream, photo:null, lm:null, mask:null});
+    $('intro').hidden = true;
+    ['snap','stopCam','saveLook'].forEach(id => $(id).disabled = false);
+    refreshAiButton();
     loop();
   } catch (e) {
-    document.getElementById('startCam').disabled = false;
-    document.getElementById('loadMsg').textContent = 'Could not start the camera: ' + e.message + '. You can upload a photo instead.';
+    $('startCam').disabled = false;
+    $('loadMsg').textContent = 'Could not start the camera: ' + e.message + '. You can upload a photo instead.';
   }
 }
 function loop() {
@@ -416,58 +641,67 @@ function loop() {
   const v = state.video, t = performance.now();
   if (v.readyState >= 2) {
     const t0 = performance.now();
-    const res = landmarker.detectForVideo(v, t);
+    takePose(landmarker.detectForVideo(v, t), v.videoWidth, v.videoHeight, true);
     state.detMs = state.detMs*0.8 + (performance.now()-t0)*0.2;
-    takeResult(res, v.videoWidth, v.videoHeight, true);
+    if (segmenter && segMode === 'VIDEO' && (state.frame++ % 2 === 0)) {
+      const t1 = performance.now();
+      try { takeMask(segmenter.segmentForVideo(v, t + 0.1), v, v.videoWidth, v.videoHeight); } catch (e) { console.warn(e); }
+      state.segMs = state.segMs*0.8 + (performance.now()-t1)*0.2;
+    }
     if (state.lastT) state.fps = state.fps*0.9 + (1000/(t-state.lastT))*0.1;
     state.lastT = t;
+    // Hands-free: hold a hand above your head to switch piece.
+    if ($('optGesture').checked && state.lm && handRaised(state.lm)) {
+      if (!state.raisedSince) state.raisedSince = t;
+      if (t - state.raisedSince > 600 && t - state.gestureAt > 1800) { state.gestureAt = t; nextGarment(); }
+    } else state.raisedSince = 0;
     render();
   }
   requestAnimationFrame(loop);
 }
 function stopCamera() {
   if (state.stream) state.stream.getTracks().forEach(t => t.stop());
-  Object.assign(state, {mode:null, video:null, stream:null, lm:null});
-  document.getElementById('stopCam').disabled = true;
-  document.getElementById('startCam').disabled = false;
-  document.getElementById('intro').hidden = false;
-  render();
+  Object.assign(state, {mode:null, video:null, stream:null, lm:null, mask:null});
+  $('stopCam').disabled = true; $('startCam').disabled = false; $('intro').hidden = false;
+  refreshAiButton(); render();
 }
 async function usePhoto(file) {
   if (!file) return;
-  stopCamera();
+  if (state.mode === 'camera') stopCamera();
   const im = new Image(); im.src = URL.createObjectURL(file); await im.decode();
-  document.getElementById('intro').hidden = true;
-  Object.assign(state, {mode:'photo', photo:im, lm:null});
+  $('intro').hidden = true;
+  Object.assign(state, {mode:'photo', photo:im, lm:null, mask:null});
   render();
   try {
-    await loadModel('IMAGE');
+    await loadModels('IMAGE');
     const t0 = performance.now();
-    const res = landmarker.detect(im);
+    takePose(landmarker.detect(im), im.naturalWidth, im.naturalHeight, false);
     state.detMs = performance.now()-t0;
-    takeResult(res, im.naturalWidth, im.naturalHeight, false);
-  } catch (e) { document.getElementById('loadMsg').textContent = 'Pose model failed: ' + e.message; }
-  document.getElementById('snap').disabled = false;
-  render();
-  if (!state.lm) badge.textContent = 'No body found: try a front-facing photo';
+    if (loadModels.segLoading) await loadModels.segLoading;
+    if (segmenter) { if (segMode !== 'IMAGE') { await segmenter.setOptions({runningMode:'IMAGE'}); segMode='IMAGE'; }
+      const t1 = performance.now(); state.skinAt = 0; takeMask(segmenter.segment(im), im, im.naturalWidth, im.naturalHeight); state.segMs = performance.now()-t1; }
+  } catch (e) { $('loadMsg').textContent = 'An on-device model failed: ' + e.message; }
+  ['snap','saveLook'].forEach(id => $(id).disabled = false);
+  refreshAiButton(); render();
+  if (!state.lm) $('badge').textContent = 'No body found: try a front-facing photo';
 }
 
-// ---------- Custom product image ----------
+// ---------- Your own product image ----------
 async function useProduct(file) {
   if (!file) return;
   const im = new Image(); im.src = URL.createObjectURL(file); await im.decode();
-  state.customSrc = im; document.getElementById('tolRow').classList.remove('hide');
+  state.customSrc = im; $('tolRow').classList.remove('hide');
   await rebuildCustom();
 }
 async function rebuildCustom() {
   const im = state.customSrc; if (!im) return;
-  const tol = +document.getElementById('tol').value;
-  const max = 600, k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+  const tol = +$('tol').value;
+  const k = Math.min(1, 640 / Math.max(im.naturalWidth, im.naturalHeight));
   const w = Math.round(im.naturalWidth*k), h = Math.round(im.naturalHeight*k);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
   const d = g.getImageData(0, 0, w, h), px = d.data;
-  // Flood fill from the edges over pixels close to the corner colour = background.
+  // Flood fill from the edges over pixels close to the border colour = background.
   const corners = [[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y]) => { const i=(y*w+x)*4; return [px[i],px[i+1],px[i+2]]; });
   const bg = corners.reduce((s,c)=>[s[0]+c[0]/4,s[1]+c[1]/4,s[2]+c[2]/4],[0,0,0]);
   const near = i => Math.abs(px[i]-bg[0]) + Math.abs(px[i+1]-bg[1]) + Math.abs(px[i+2]-bg[2]) < tol*3;
@@ -475,36 +709,138 @@ async function rebuildCustom() {
   for (let x=0;x<w;x++){ stack.push(x, (h-1)*w+x); } for (let y=0;y<h;y++){ stack.push(y*w, y*w+w-1); }
   while (stack.length) { const p = stack.pop(); if (seen[p]) continue; seen[p]=1; const i=p*4; if (!near(i)) continue; px[i+3]=0;
     const x=p%w, y=(p/w)|0; if (x>0) stack.push(p-1); if (x<w-1) stack.push(p+1); if (y>0) stack.push(p-w); if (y<h-1) stack.push(p+w); }
+  // Soften the cut edge: opaque pixels touching the background become half transparent.
+  const a0 = new Uint8Array(w*h); for (let p=0;p<w*h;p++) a0[p] = px[p*4+3] ? 1 : 0;
+  for (let y=1;y<h-1;y++) for (let x=1;x<w-1;x++) { const p=y*w+x; if (a0[p] && (!a0[p-1]||!a0[p+1]||!a0[p-w]||!a0[p+w])) px[p*4+3] = 140; }
   g.putImageData(d, 0, 0);
-  let minX=w,minY=h,maxX=0,maxY=0;
-  for (let y=0;y<h;y++) for (let x=0;x<w;x++) if (px[(y*w+x)*4+3]) { if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; }
-  if (maxX <= minX || maxY <= minY) return;
-  const cw = maxX-minX+1, ch = maxY-minY+1;
-  const out = document.createElement('canvas'); out.width = cw; out.height = ch;
-  out.getContext('2d').drawImage(c, minX, minY, cw, ch, 0, 0, cw, ch);
-  // A flat-laid tee with sleeves: shoulders sit about a quarter in from each side, near the top.
-  state.custom = {name:'Your product', custom:true, img: out, anchors: {A:[cw*0.28, ch*0.1], B:[cw*0.72, ch*0.1], H:[cw*0.5, ch*0.86]}};
+  // Per row, the solid run through the garment's centre column. Long sleeves that hang separately
+  // from the body are left out, so the torso width is the body's, not body plus sleeves.
+  const opaque = (x,y) => px[(y*w+x)*4+3] > 200;
+  let mids = [], r=0, gg=0, b=0, n=0;
+  for (let y=0;y<h;y++) { let lo=-1, hi=-1; for (let x=0;x<w;x++) { const i=(y*w+x)*4; if (px[i+3] > 200) { if (lo<0) lo=x; hi=x; r+=px[i]; gg+=px[i+1]; b+=px[i+2]; n++; } } if (lo>=0) mids.push((lo+hi)/2); }
+  if (!mids.length) { toast('Could not find the garment: try a plainer background'); return; }
+  mids.sort((p,q)=>p-q); const cx0 = Math.round(mids[mids.length>>1]);
+  const left = new Int32Array(h).fill(-1), right = new Int32Array(h).fill(-1);
+  for (let y=0;y<h;y++) { if (!opaque(cx0,y)) continue; let lo=cx0, hi=cx0; while (lo>0 && opaque(lo-1,y)) lo--; while (hi<w-1 && opaque(hi+1,y)) hi++; left[y]=lo; right[y]=hi; }
+  const anchors = anchorsFromRows(left, right, h);
+  if (!anchors) { toast('Could not find the garment: try a plainer background'); return; }
+  state.custom = {name:'Your product', custom:true, img: c, anchors, color: n ? rgbToHex(r/n, gg/n, b/n) : '#888888'};
   document.querySelectorAll('.g').forEach(x => x.setAttribute('aria-pressed','false'));
-  render();
+  updateColours(); render();
 }
 
+// ---------- Lookbook ----------
+function addLook(src, label) {
+  state.looks.push({src, label}); if (state.looks.length > 3) state.looks.shift();
+  drawLooks(); toast('Saved to lookbook');
+}
+function drawLooks() {
+  const box = $('looks'); const cells = [];
+  for (let i=0;i<3;i++) { const l = state.looks[i]; cells.push(l ? `<figure><img src="${l.src}" alt=""><figcaption>${l.label}</figcaption></figure>` : `<div class="empty"></div>`); }
+  box.innerHTML = cells.join('');
+  $('lookDl').disabled = $('lookClr').disabled = !state.looks.length;
+}
+async function downloadLookbook() {
+  const imgs = await Promise.all(state.looks.map(l => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = l.src; })));
+  const H = 720, pad = 16, ws = imgs.map(i => Math.round(i.width * H / i.height));
+  const c = document.createElement('canvas'); c.width = ws.reduce((s,w)=>s+w,0) + pad*(imgs.length+1); c.height = H + pad*2 + 40;
+  const g = c.getContext('2d'); g.fillStyle = '#f6f5f2'; g.fillRect(0,0,c.width,c.height);
+  let x = pad; imgs.forEach((im,i) => { g.drawImage(im, x, pad, ws[i], H); g.fillStyle = '#16161a'; g.font = '600 18px system-ui'; g.fillText(state.looks[i].label, x, H + pad + 28); x += ws[i] + pad; });
+  const a = document.createElement('a'); a.download = 'lookbook.jpg'; a.href = c.toDataURL('image/jpeg', 0.9); a.click();
+}
+function currentLabel(){ return (state.custom || state.garment || {}).name || 'Look'; }
+
+// ---------- Photo-real (generative AI) ----------
+function refreshAiButton() {
+  const hasPerson = state.mode === 'camera' || (state.mode === 'photo' && state.photo);
+  $('aiBtn').disabled = !state.aiOn || !hasPerson || state.aiBusy;
+  $('aiNote').textContent = !state.aiOn ? 'Photo-real AI try-on is being switched on for this demo.'
+    : hasPerson ? 'Creates a realistic photo of you wearing the selected piece. Takes about 10 to 30 seconds.' : 'Start the camera or upload a photo, then make it photo-real.';
+}
+async function checkAi() {
+  if (!TRYON_API) { state.aiOn = false; refreshAiButton(); return; }
+  try { const r = await fetch(TRYON_API + '/status'); const j = await r.json(); state.aiOn = !!j.enabled; }
+  catch { state.aiOn = false; }
+  refreshAiButton();
+}
+function toJpegDataUri(src, sw, sh, mirror, maxSide, bg) {
+  const k = Math.min(1, maxSide / Math.max(sw, sh));
+  const c = document.createElement('canvas'); c.width = Math.round(sw*k); c.height = Math.round(sh*k);
+  const g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0,0,c.width,c.height); }
+  g.save(); if (mirror) { g.translate(c.width,0); g.scale(-1,1); } g.drawImage(src, 0, 0, c.width, c.height); g.restore();
+  return c.toDataURL('image/jpeg', 0.88);
+}
+async function garmentForAi() {
+  if (state.custom && state.customSrc) return {uri: toJpegDataUri(state.customSrc, state.customSrc.naturalWidth, state.customSrc.naturalHeight, false, 768, '#ffffff'), type: 'auto'};
+  const g = state.garment;
+  const im = await svgToImage(sleevesSvg(g) + g.svg, 600, 720);
+  const c = document.createElement('canvas'); c.width = 680; c.height = 800;
+  const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0,0,680,800); x.drawImage(im, 40, 40, 600, 720);
+  return {uri: c.toDataURL('image/jpeg', 0.92), type: 'flat-lay'};
+}
+async function countdown(n) {
+  const el = $('count'); el.hidden = false;
+  for (let i=n;i>0;i--) { el.textContent = i; await new Promise(r => setTimeout(r, 1000)); }
+  el.hidden = true;
+}
+async function makePhotoReal() {
+  if (state.aiBusy) return;
+  const panel = $('aiPanel'), busy = $('aiBusy'), err = $('aiErr'), out = $('aiOut');
+  panel.classList.remove('hide'); err.classList.add('hide');
+  state.aiBusy = true; refreshAiButton();
+  try {
+    let person;
+    if (state.mode === 'camera') { await countdown(3); const v = state.video; person = toJpegDataUri(v, v.videoWidth, v.videoHeight, true, 768); }
+    else person = toJpegDataUri(state.photo, state.photo.naturalWidth, state.photo.naturalHeight, false, 768);
+    const garment = await garmentForAi();
+    busy.classList.remove('hide'); out.classList.add('hide');
+    const t0 = Date.now(); const tick = setInterval(() => { $('aiBusyText').textContent = `Generating your photo-real try-on… ${Math.round((Date.now()-t0)/1000)}s`; }, 500);
+    let res, j;
+    try {
+      res = await fetch(TRYON_API + '/tryon', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({model_image: person, garment_image: garment.uri, category: 'tops', garment_photo_type: garment.type})});
+      const txt = await res.text(); try { j = JSON.parse(txt); } catch { j = {error: 'Unexpected reply from the server.'}; }
+    } finally { clearInterval(tick); }
+    if (!res.ok || !j.image) throw new Error(j.error || `Request failed (${res.status})`);
+    $('aiBefore').src = person; $('aiAfter').src = j.image;
+    state.ai = {src: j.image, label: currentLabel() + ' (AI)'};
+    out.classList.remove('hide'); setCompare(50);
+    $('log').textContent += `\nphoto-real      ${((j.ms || (Date.now()-t0))/1000).toFixed(1)} s`;
+  } catch (e) {
+    err.textContent = e.message; err.classList.remove('hide');
+  } finally {
+    busy.classList.add('hide'); state.aiBusy = false; refreshAiButton();
+  }
+}
+function setCompare(v) { $('cmp').value = v; $('cmpV').textContent = v + '%'; $('aiBeforeWrap').style.clipPath = `inset(0 ${100-v}% 0 0)`; }
+
 // ---------- Wiring ----------
-document.getElementById('startCam').onclick = startCamera;
-document.getElementById('stopCam').onclick = stopCamera;
-document.getElementById('photoIn').onchange = e => usePhoto(e.target.files[0]);
-document.getElementById('prodIn').onchange = e => useProduct(e.target.files[0]);
-document.getElementById('tol').oninput = e => { document.getElementById('tolV').textContent = e.target.value; rebuildCustom(); };
-document.getElementById('height').oninput = () => { if (state.mode !== 'camera') render(); };
-const origSelect = selectGarment;
-selectGarment = (g, btn) => { state.custom = null; origSelect(g, btn); };
+$('startCam').onclick = startCamera;
+$('stopCam').onclick = stopCamera;
+$('photoIn').onchange = e => usePhoto(e.target.files[0]);
+$('prodIn').onchange = e => useProduct(e.target.files[0]);
+$('tol').oninput = e => { $('tolV').textContent = e.target.value; rebuildCustom(); };
+$('height').oninput = () => { if (state.mode !== 'camera') render(); };
+$('fitStyle').onchange = e => { state.style = e.target.value; if (state.mode !== 'camera') render(); };
+['optLayer','optShade'].forEach(id => $(id).onchange = () => { if (state.mode !== 'camera') render(); });
 [['sW','w','%'],['sL','l','%'],['sY','y','']].forEach(([id,key,unit]) => {
-  const el = document.getElementById(id), out = document.getElementById(id+'v');
+  const el = $(id), out = $(id+'v');
   el.oninput = () => { const v = +el.value; state.adj[key] = unit === '%' ? v/100 : v; out.textContent = v + unit; if (state.mode !== 'camera') render(); };
 });
-document.getElementById('snap').onclick = () => {
-  const a = document.createElement('a'); a.download = 'try-on.png'; a.href = view.toDataURL('image/png'); a.click();
+$('snap').onclick = () => { const a = document.createElement('a'); a.download = 'try-on.png'; a.href = view.toDataURL('image/png'); a.click(); };
+$('saveLook').onclick = () => {
+  const k = Math.min(1, 720 / view.height), c = document.createElement('canvas'); c.width = Math.round(view.width*k); c.height = Math.round(view.height*k);
+  c.getContext('2d').drawImage(view, 0, 0, c.width, c.height); addLook(c.toDataURL('image/jpeg', 0.88), currentLabel());
 };
+$('lookDl').onclick = downloadLookbook;
+$('lookClr').onclick = () => { state.looks = []; drawLooks(); };
+$('aiBtn').onclick = makePhotoReal;
+$('cmp').oninput = e => setCompare(+e.target.value);
+$('aiDl').onclick = () => { if (!state.ai) return; const a = document.createElement('a'); a.download = 'try-on-ai.jpg'; a.href = state.ai.src; a.target = '_blank'; a.click(); };
+$('aiSave').onclick = () => { if (state.ai) addLook(state.ai.src, state.ai.label); };
+drawLooks();
 buildGarments().then(render);
+checkAi();
 </script>
 </body>
 </html>
