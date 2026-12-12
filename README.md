@@ -16,11 +16,11 @@ Virtual try-on for clothing brands. Turn on your camera (or upload a photo), pic
 - **Hands-free:** raise a hand above your head to switch to the next piece.
 - **Lookbook:** save up to three looks and download them side by side.
 
-**Photo-real (generative AI):** "Make it photo-real" sends one still photo and the garment image to a generative virtual try-on model and shows a realistic before/after. The request goes through a small server (`api/`) that keeps the provider key secret and limits use per visitor and per day. Nothing is stored.
+**Photo-real (generative AI, free):** "Make it photo-real" crops a 3:4 portrait around your body, sends it with the garment image to [IDM-VTON](https://huggingface.co/spaces/yisol/IDM-VTON), a free public research try-on model on Hugging Face, and shows a realistic before/after. No account or API key is needed. It runs on a shared free GPU, so it shows your place in the queue and retries automatically if the connection drops. This page stores nothing.
 
 ## How it's built
-- `index.html`: one static page. MediaPipe Pose and the multiclass selfie segmenter run in the browser (WebAssembly/GPU), with canvas warping and compositing.
-- `api/`: a Cloudflare Worker that forwards photo-real requests to the try-on model (FASHN v1.6 on fal.ai). It accepts requests only from the demo page, caps use per visitor and per day, and refunds a try when the model fails.
+- `index.html`: one static page. MediaPipe Pose and the multiclass selfie segmenter run in the browser (WebAssembly/GPU), with canvas warping and compositing. The photo-real step calls the IDM-VTON Gradio queue API directly from the browser.
+- `api/` (optional, not used by the live page): a Cloudflare Worker for a paid, commercial try-on model (FASHN v1.6 on fal.ai) that keeps the provider key on the server, caps use per visitor and per day, and refunds a try when the model fails. It's the production path for a brand, since IDM-VTON's licence is non-commercial.
 
 The garments are sample designs drawn for this demo. For a brand, the same flow runs on its own catalogue, on the product page or in a WhatsApp chat.
 
